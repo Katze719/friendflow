@@ -147,7 +147,7 @@ export async function getCachedResponse<T>(path: string): Promise<T | null> {
   }
 }
 
-export async function cacheCreatedResponse(
+export async function upsertCachedEntity(
   path: string,
   field: string | undefined,
   value: unknown,

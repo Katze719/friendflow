@@ -4,11 +4,17 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { groupsApi } from "../../api/groups";
 import type { GroupDetail, Trip } from "../../api/types";
+import { DateTimeInput } from "../../components/DateInput";
 import LoadingState from "../../components/LoadingState";
 import GroupPersonCreator from "../../components/GroupPersonCreator";
 import PageHeader from "../../components/PageHeader";
 import { useAuth } from "../../context/AuthContext";
-import { formatMoney, parseAmountToCents } from "../../lib/format";
+import {
+  datetimeLocalToIso,
+  formatMoney,
+  isoToDatetimeLocal,
+  parseAmountToCents,
+} from "../../lib/format";
 import { tripsApi } from "../trips/api";
 import { splitwiseApi } from "./api";
 
@@ -34,6 +40,8 @@ export default function SplitwiseNewExpensePage() {
   const [description, setDescription] = useState("");
   const [amountInput, setAmountInput] = useState("");
   const [paidBy, setPaidBy] = useState<string>("");
+  const [initialHappenedAt, setInitialHappenedAt] = useState("");
+  const [happenedAt, setHappenedAt] = useState("");
   const [mode, setMode] = useState<SplitMode>("equal");
   const [participants, setParticipants] = useState<Set<string>>(new Set());
   const [exactAmounts, setExactAmounts] = useState<Record<string, string>>({});
@@ -63,6 +71,9 @@ export default function SplitwiseNewExpensePage() {
         if (cancelled) return;
         setGroup(g);
         setTrips(tripList);
+        const localDate = isoToDatetimeLocal(expense?.happened_at ?? new Date().toISOString());
+        setInitialHappenedAt(localDate);
+        setHappenedAt(localDate);
         if (expense) {
           setDescription(expense.description);
           setAmountInput(centsToInput(expense.amount_cents));
@@ -164,6 +175,12 @@ export default function SplitwiseNewExpensePage() {
       setError(t("splitwise.newExpense.errorNoParticipants"));
       return;
     }
+    const happenedIso = datetimeLocalToIso(happenedAt);
+    if (!happenedIso || isoToDatetimeLocal(happenedIso) !== happenedAt) {
+      setError(t("splitwise.invalidTransactionDate"));
+      return;
+    }
+    const dateChanged = !isEditing || happenedAt !== initialHappenedAt;
 
     setSubmitting(true);
     try {
@@ -171,6 +188,7 @@ export default function SplitwiseNewExpensePage() {
         description: description.trim(),
         amount_cents: amountCents,
         paid_by: paidBy,
+        ...(dateChanged && { happened_at: happenedIso }),
         splits,
         trip_id: tripId === "" ? null : tripId,
       };
@@ -257,6 +275,18 @@ export default function SplitwiseNewExpensePage() {
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="min-w-0 space-y-1">
+            <label className="label" htmlFor="expense_date">
+              {t("splitwise.overview.transactionDate")}
+            </label>
+            <DateTimeInput
+              id="expense_date"
+              value={happenedAt}
+              onChange={setHappenedAt}
+              required
+            />
           </div>
 
           <div className="sm:col-span-2">

@@ -1,6 +1,6 @@
 import { api } from "../../api/client";
 import type { Expense, GroupDetail, Payment, SplitwiseSummary, Trip } from "../../api/types";
-import { currentOfflineUser, getCachedResponse, removePendingCreate, updatePendingCreate } from "../../offline/storage";
+import { currentOfflineUser, getCachedResponse, removePendingCreate, updatePendingCreate, upsertCachedEntity } from "../../offline/storage";
 
 export interface ExpenseInput {
   description: string;
@@ -53,7 +53,7 @@ export const splitwiseApi = {
           id: crypto.randomUUID(), group_id: groupId, paid_by: payload.paid_by,
           paid_by_display_name: payer?.display_name ?? "", description: payload.description.trim(),
           amount_cents: payload.amount_cents, happened_at: payload.happened_at ?? now,
-          created_at: now, created_by: user?.id ?? "", trip_id: payload.trip_id ?? null,
+          created_at: now, updated_at: now, created_by: user?.id ?? "", trip_id: payload.trip_id ?? null,
           trip_name: trips?.find((trip) => trip.id === payload.trip_id)?.name ?? null,
           splits: payload.splits.map((split) => ({
             ...split,
@@ -72,7 +72,8 @@ export const splitwiseApi = {
       amount_cents: payload.amount_cents,
       paid_by: payload.paid_by,
       paid_by_display_name: people.find((person) => person.id === payload.paid_by)?.display_name ?? "",
-      happened_at: payload.happened_at,
+      ...(payload.happened_at && { happened_at: payload.happened_at }),
+      updated_at: new Date().toISOString(),
       trip_id: payload.trip_id ?? null,
       splits: payload.splits.map((split) => ({
         ...split,
@@ -109,11 +110,26 @@ export const splitwiseApi = {
           to_user_id: payload.to_user,
           to_display_name: people.find((person) => person.id === payload.to_user)?.display_name ?? "",
           amount_cents: payload.amount_cents, note: payload.note?.trim() || null,
-          happened_at: payload.happened_at ?? now, created_at: now,
+          happened_at: payload.happened_at ?? now, created_at: now, updated_at: now,
         },
         cachePath: `/api/groups/${groupId}/splitwise/payments`,
       },
     });
+  },
+  updatePaymentDate: async (groupId: string, paymentId: string, happenedAt: string) => {
+    const payload = { happened_at: happenedAt };
+    const pending = await updatePendingCreate<Payment>(paymentId, payload, {
+      ...payload,
+      updated_at: new Date().toISOString(),
+    });
+    if (pending) return pending;
+    const path = `/api/groups/${groupId}/splitwise/payments`;
+    const payment = await api<Payment>(`${path}/${paymentId}`, {
+      method: "PATCH",
+      body: payload,
+    });
+    await upsertCachedEntity(path, undefined, payment);
+    return payment;
   },
   deletePayment: async (groupId: string, paymentId: string) => {
     if (await removePendingCreate(paymentId)) return { ok: true };

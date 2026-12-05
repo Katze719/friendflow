@@ -680,12 +680,19 @@ pub async fn link_person(
         ));
     };
 
-    sqlx::query("UPDATE expenses SET paid_by = $3 WHERE group_id = $1 AND paid_by = $2")
-        .bind(group_id)
-        .bind(person_id)
-        .bind(target_id)
-        .execute(&mut *tx)
-        .await?;
+    // Touch expenses whose splits change even when their payer stays the same.
+    sqlx::query(
+        "UPDATE expenses
+         SET paid_by = CASE WHEN paid_by = $2 THEN $3 ELSE paid_by END
+         WHERE group_id = $1 AND (paid_by = $2 OR id IN (
+             SELECT expense_id FROM expense_splits WHERE group_id = $1 AND user_id = $2
+         ))",
+    )
+    .bind(group_id)
+    .bind(person_id)
+    .bind(target_id)
+    .execute(&mut *tx)
+    .await?;
 
     sqlx::query(
         "INSERT INTO expense_splits (expense_id, user_id, amount_cents, group_id)

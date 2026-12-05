@@ -10,6 +10,7 @@ import {
   toDateKey,
   weekdayLabels,
 } from "../lib/date";
+import { formatDate } from "../lib/format";
 
 /** Per-day badge description rendered inside a month cell. */
 export interface DayBadge {
@@ -32,6 +33,8 @@ export interface MonthCalendarProps {
   badgesByDay?: Record<string, DayBadge[]>;
   /** When true, shows only dots (used inside a compact popover picker). */
   compact?: boolean;
+  /** Earliest selectable date as an ISO date key. */
+  min?: string;
   /** aria-label for the grid. */
   ariaLabel?: string;
 }
@@ -43,6 +46,7 @@ export default function MonthCalendar({
   onSelectDay,
   badgesByDay,
   compact = false,
+  min,
   ariaLabel,
 }: MonthCalendarProps) {
   const { t } = useTranslation();
@@ -106,12 +110,15 @@ export default function MonthCalendar({
               type="button"
               onClick={() => onSelectDay?.(day)}
               role="gridcell"
+              aria-label={formatDate(key)}
               aria-selected={isSelected}
               aria-current={today ? "date" : undefined}
+              disabled={Boolean(min && key < min)}
               className={[
                 "relative flex min-h-[56px] flex-col items-stretch bg-white text-left transition dark:bg-slate-900",
                 compact ? "min-h-[40px] items-center justify-center" : "",
                 "hover:bg-brand-50 dark:hover:bg-brand-900/20",
+                "disabled:opacity-40",
                 inMonth
                   ? "text-slate-800 dark:text-slate-100"
                   : "text-slate-400 dark:text-slate-600",

@@ -6,17 +6,19 @@ import {
   Trash2,
   Wallet,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { groupsApi } from "../../api/groups";
 import type { GroupDetail, Trip } from "../../api/types";
+import DateInput from "../../components/DateInput";
 import HelpBanner from "../../components/HelpBanner";
 import LoadingState from "../../components/LoadingState";
 import GroupToolSwitcher from "../../components/GroupToolSwitcher";
 import PageHeader from "../../components/PageHeader";
-import { formatMoney } from "../../lib/format";
+import { toDateKey } from "../../lib/date";
+import { formatDateRange, formatMoney } from "../../lib/format";
 import { useConfirm, useToast } from "../../ui/UIProvider";
 import { tripsApi } from "./api";
 import OfflineEntityBadge from "../../offline/OfflineEntityBadge";
@@ -169,11 +171,8 @@ function TripCard({
   currency: string;
   onDelete: () => void;
 }) {
-  const { t, i18n } = useTranslation();
-  const dateRange = useMemo(
-    () => formatDateRange(trip.start_date, trip.end_date, i18n.language),
-    [trip.start_date, trip.end_date, i18n.language],
-  );
+  const { t } = useTranslation();
+  const dateRange = formatDateRange(trip.start_date, trip.end_date);
   const destNames = trip.destinations
     .map((d) => d.name.trim())
     .filter((n) => n.length > 0);
@@ -330,24 +329,20 @@ function NewTripForm({
           <label className="label" htmlFor="new_trip_start">
             {t("trips.info.startDate")}
           </label>
-          <input
+          <DateInput
             id="new_trip_start"
-            type="date"
-            className="input"
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
+            onChange={setStartDate}
           />
         </div>
         <div className="space-y-1">
           <label className="label" htmlFor="new_trip_end">
             {t("trips.info.endDate")}
           </label>
-          <input
+          <DateInput
             id="new_trip_end"
-            type="date"
-            className="input"
             value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
+            onChange={setEndDate}
             min={startDate || undefined}
           />
         </div>
@@ -366,29 +361,4 @@ function NewTripForm({
       </div>
     </form>
   );
-}
-
-function formatDateRange(
-  start: string | null,
-  end: string | null,
-  locale: string,
-): string | null {
-  if (!start && !end) return null;
-  const fmt = new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-  if (start && end) {
-    if (start === end) return fmt.format(new Date(start + "T00:00:00"));
-    return `${fmt.format(new Date(start + "T00:00:00"))} - ${fmt.format(new Date(end + "T00:00:00"))}`;
-  }
-  return fmt.format(new Date((start ?? end!) + "T00:00:00"));
-}
-
-function toDateKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }

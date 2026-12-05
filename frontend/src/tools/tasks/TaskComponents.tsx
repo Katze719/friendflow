@@ -10,6 +10,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../../api/client";
 import type { GroupDetail, Task, TaskPriority } from "../../api/types";
+import DateInput from "../../components/DateInput";
 import { formatDate } from "../../lib/format";
 import { useConfirm, useToast } from "../../ui/UIProvider";
 import OfflineEntityBadge from "../../offline/OfflineEntityBadge";
@@ -140,12 +141,10 @@ export function AddTaskForm({
           <label className="label" htmlFor="task_due">
             {t("tasks.overview.dueDate")}
           </label>
-          <input
+          <DateInput
             id="task_due"
-            type="date"
-            className="input"
             value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
+            onChange={setDueDate}
           />
         </div>
         <div className="space-y-1">
@@ -452,12 +451,10 @@ function EditTaskForm({
           <label className="label" htmlFor={`edu_${task.id}`}>
             {t("tasks.overview.dueDate")}
           </label>
-          <input
+          <DateInput
             id={`edu_${task.id}`}
-            type="date"
-            className="input"
             value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
+            onChange={setDueDate}
           />
         </div>
         <div className="space-y-1">

@@ -1073,6 +1073,7 @@ function splitwiseExpenses() {
       amount_cents: 6840,
       happened_at: "2026-07-04T18:20:00.000Z",
       created_at: now,
+      updated_at: now,
       trip_id: null,
       trip_name: null,
       splits: members.map((m) => ({

@@ -19,7 +19,8 @@ import type {
   TripLink,
   TripPackingItem,
 } from "../../api/types";
-import { formatMoney } from "../../lib/format";
+import { toDateKey } from "../../lib/date";
+import { formatDate, formatDateRange, formatMoney } from "../../lib/format";
 import { tripsApi } from "./api";
 
 /**
@@ -38,7 +39,7 @@ export default function OverviewTab({
   trip: Trip;
   onSelectTab: (id: "links" | "itinerary" | "packing" | "info") => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [links, setLinks] = useState<TripLink[] | null>(null);
   const [itinerary, setItinerary] = useState<TripItineraryItem[] | null>(null);
   const [packing, setPacking] = useState<TripPackingItem[] | null>(null);
@@ -88,10 +89,7 @@ export default function OverviewTab({
     };
   }, [group.id, trip.id, t]);
 
-  const dateRange = useMemo(
-    () => formatDateRange(trip.start_date, trip.end_date, i18n.language),
-    [trip.start_date, trip.end_date, i18n.language],
-  );
+  const dateRange = formatDateRange(trip.start_date, trip.end_date);
   const destNames = trip.destinations
     .map((d) => d.name.trim())
     .filter((n) => n.length > 0);
@@ -113,7 +111,6 @@ export default function OverviewTab({
         <ItineraryCard
           items={itinerary}
           error={errors.itinerary}
-          language={i18n.language}
           onOpen={() => onSelectTab("itinerary")}
         />
         <PackingCard
@@ -310,12 +307,10 @@ function LinksCard({
 function ItineraryCard({
   items,
   error,
-  language,
   onOpen,
 }: {
   items: TripItineraryItem[] | null;
   error: string | undefined;
-  language: string;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
@@ -348,7 +343,7 @@ function ItineraryCard({
         {preview.map((it) => (
           <li key={it.id} className="flex items-baseline gap-2">
             <span className="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">
-              {formatShortDate(it.day_date, language)}
+              {formatDate(it.day_date)}
               {it.start_time ? ` - ${trimSeconds(it.start_time)}` : ""}
             </span>
             <span className="min-w-0 flex-1 truncate">{it.title}</span>
@@ -571,39 +566,7 @@ function StatusPill({ status }: { status: TripStatus }) {
   );
 }
 
-function formatDateRange(
-  start: string | null,
-  end: string | null,
-  locale: string,
-): string | null {
-  if (!start && !end) return null;
-  const fmt = new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-  if (start && end) {
-    if (start === end) return fmt.format(new Date(start + "T00:00:00"));
-    return `${fmt.format(new Date(start + "T00:00:00"))} - ${fmt.format(new Date(end + "T00:00:00"))}`;
-  }
-  return fmt.format(new Date((start ?? end!) + "T00:00:00"));
-}
-
-function formatShortDate(isoDate: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
-  }).format(new Date(isoDate + "T00:00:00"));
-}
-
 function trimSeconds(time: string): string {
   // API may return HH:MM:SS; keep only HH:MM for the compact preview.
   return time.length >= 5 ? time.slice(0, 5) : time;
-}
-
-function toDateKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }

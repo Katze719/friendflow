@@ -8,6 +8,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../../api/client";
 import type { GroupPerson } from "../../api/types";
+import { DateTimeInput } from "../../components/DateInput";
 import GroupPersonCreator from "../../components/GroupPersonCreator";
 import {
   datetimeLocalToIso,
@@ -88,8 +89,7 @@ export default function PaymentDialog({
     }
     setSubmitting(true);
     try {
-      // A filled datetime-local value always parses; fall back to "now"
-      // if it somehow ended up empty.
+      // Fall back to "now" if the local date and time are missing.
       const happenedIso =
         datetimeLocalToIso(happenedAt) ?? new Date().toISOString();
       await splitwiseApi.createPayment(groupId, {
@@ -205,12 +205,10 @@ export default function PaymentDialog({
             <label className="label" htmlFor="payment_date">
               {t("splitwise.payment.date")}
             </label>
-            <input
+            <DateTimeInput
               id="payment_date"
-              type="datetime-local"
-              className="input"
               value={happenedAt}
-              onChange={(e) => setHappenedAt(e.target.value)}
+              onChange={setHappenedAt}
               required
             />
           </div>

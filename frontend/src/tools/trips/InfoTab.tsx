@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import type { GroupDetail, Trip, TripDestination } from "../../api/types";
+import DateInput from "../../components/DateInput";
 import HelpBanner from "../../components/HelpBanner";
 import { formatDateTime } from "../../lib/format";
 import { useConfirm, useToast } from "../../ui/UIProvider";
@@ -334,25 +335,23 @@ export default function InfoTab({
             <label className="label" htmlFor="trip_start">
               {t("trips.info.startDate")}
             </label>
-            <input
+            <DateInput
               id="trip_start"
-              type="date"
-              className="input"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={setStartDate}
+              commitOnBlur
             />
           </div>
           <div className="space-y-1">
             <label className="label" htmlFor="trip_end">
               {t("trips.info.endDate")}
             </label>
-            <input
+            <DateInput
               id="trip_end"
-              type="date"
-              className="input"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={setEndDate}
               min={startDate || undefined}
+              commitOnBlur
             />
           </div>
         </div>

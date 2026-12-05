@@ -14,7 +14,11 @@ const es: Translations = {
     "language": "Idioma",
     "close": "Cerrar",
     "confirm": "Confirmar",
-    "dismiss": "Cerrar"
+    "dismiss": "Cerrar",
+    "time": "Hora",
+    "dateFormat": "DD/MM/AAAA",
+    "invalidDate": "Introduce una fecha válida en formato DD/MM/AAAA.",
+    "earliestDate": "Introduce una fecha igual o posterior al {{date}}."
   },
   "offline": {
     "offline": "Sin conexión",
@@ -646,6 +650,7 @@ const es: Translations = {
     }
   },
   "splitwise": {
+    "invalidTransactionDate": "Introduce una fecha y hora válidas para la operación.",
     "overview": {
       "backToGroup": "Volver al grupo",
       "title": "Ledger",
@@ -693,6 +698,11 @@ const es: Translations = {
       "paymentSettlementHint": "Ya he transferido esto.",
       "history": "Actividad",
       "noActivity": "Todavía no hay actividad.",
+      "transactionDate": "Fecha de la operación",
+      "editTransactionDate": "Editar fecha de la operación",
+      "createdAt": "Fecha de creación",
+      "updatedAt": "Última modificación",
+      "unknownDate": "Desconocida",
       "paymentTitle": "{{from}} pagó {{to}}",
       "paymentYouPaid": "Usted pagó {{name}}",
       "paymentYouReceived": "{{name}} te pagó",

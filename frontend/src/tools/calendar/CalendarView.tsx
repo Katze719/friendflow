@@ -26,6 +26,7 @@ import type {
   Trip,
   TripItineraryItem,
 } from "../../api/types";
+import DateInput from "../../components/DateInput";
 import MonthCalendar, { type DayBadge } from "../../components/MonthCalendar";
 import PageHeader from "../../components/PageHeader";
 import {
@@ -1591,15 +1592,11 @@ function EventForm({
           <label className="label" htmlFor="ev_start_date">
             {t("calendar.overview.startDate")}
           </label>
-          <input
+          <DateInput
             id="ev_start_date"
-            type="date"
             required
-            className="input tabular-nums"
             value={startDate}
-            aria-label={t("calendar.overview.startDate")}
-            onChange={(e) => {
-              const v = e.target.value;
+            onChange={(v) => {
               setStartDate(v);
               if (!v) return;
               if (endDate && endDate < v) {
@@ -1647,17 +1644,13 @@ function EventForm({
           <label className="label" htmlFor="ev_end_date">
             {t("calendar.overview.endDate")}
           </label>
-          <input
+          <DateInput
             id="ev_end_date"
-            type="date"
-            className="input tabular-nums"
             value={endDate}
             min={startDate || undefined}
-            aria-label={t("calendar.overview.endDate")}
-            placeholder={t("calendar.overview.endOptional")}
-            onChange={(e) => {
+            onChange={(v) => {
               setEndTouched(true);
-              setEndDate(e.target.value);
+              setEndDate(v);
             }}
           />
         </div>
@@ -1845,23 +1838,8 @@ function formatDateTimeWithPreference(
   allDay: boolean,
   use12Hour: boolean,
 ): string {
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      weekday: "short",
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      ...(allDay
-        ? {}
-        : {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: use12Hour,
-          }),
-    }).format(new Date(iso));
-  } catch {
-    return formatDateTime(iso, allDay);
-  }
+  const date = formatDateTime(iso, true);
+  return allDay ? date : `${date}, ${formatTimeWithPreference(iso, use12Hour)}`;
 }
 
 function formatHourLabel(hour: number, use12Hour: boolean): string {

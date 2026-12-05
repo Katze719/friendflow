@@ -4,10 +4,10 @@ import i18n from "../i18n";
 import { getConnectionState, setConnectionState } from "../offline/networkState";
 import { emitOnlineRequired } from "../offline/onlineRequiredEvents";
 import {
-  cacheCreatedResponse,
   getCachedResponse,
   putCachedResponse,
   queueOfflineCreate,
+  upsertCachedEntity,
 } from "../offline/storage";
 
 export function getToken(): string | null {
@@ -116,7 +116,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   if (method === "GET") {
     await putCachedResponse(path, data);
   } else if (offlineCreate) {
-    await cacheCreatedResponse(offlineCreate.cachePath, offlineCreate.cacheField, data);
+    await upsertCachedEntity(offlineCreate.cachePath, offlineCreate.cacheField, data);
   }
   return data as T;
 }

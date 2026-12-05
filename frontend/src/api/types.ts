@@ -117,6 +117,7 @@ export interface Expense extends OfflineEntityMeta {
   amount_cents: number;
   happened_at: string;
   created_at: string;
+  updated_at: string | null;
   /** Optional link to a trip in the same group. When set, this expense
    *  contributes to that trip's budget. `null` means general group expense. */
   trip_id: string | null;
@@ -135,6 +136,7 @@ export interface Payment extends OfflineEntityMeta {
   note: string | null;
   happened_at: string;
   created_at: string;
+  updated_at: string | null;
 }
 
 export interface TripDestination {

@@ -15,6 +15,10 @@ const de: Translations = {
     close: "Schließen",
     confirm: "Bestätigen",
     dismiss: "Schließen",
+    time: "Uhrzeit",
+    dateFormat: "TT/MM/JJJJ",
+    invalidDate: "Bitte ein gültiges Datum im Format TT/MM/JJJJ eingeben.",
+    earliestDate: "Das Datum muss am oder nach dem {{date}} liegen.",
   },
   offline: {
     offline: "Offline",
@@ -691,6 +695,7 @@ const de: Translations = {
     },
   },
   splitwise: {
+    invalidTransactionDate: "Bitte ein gültiges Buchungsdatum mit Uhrzeit eingeben.",
     overview: {
       backToGroup: "Zur Gruppe",
       title: "Kassenbuch",
@@ -740,6 +745,11 @@ const de: Translations = {
       paymentSettlementHint: "Ich habe das bereits überwiesen",
       history: "Aktivität",
       noActivity: "Noch keine Aktivität.",
+      transactionDate: "Buchungsdatum",
+      editTransactionDate: "Buchungsdatum bearbeiten",
+      createdAt: "Erstellt am",
+      updatedAt: "Zuletzt geändert am",
+      unknownDate: "Unbekannt",
       paymentTitle: "{{from}} hat {{to}} bezahlt",
       paymentYouPaid: "Du hast {{name}} bezahlt",
       paymentYouReceived: "{{name}} hat dich bezahlt",

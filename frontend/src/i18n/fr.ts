@@ -14,7 +14,11 @@ const fr: Translations = {
     "language": "Langue",
     "close": "Fermer",
     "confirm": "Confirmer",
-    "dismiss": "Fermer"
+    "dismiss": "Fermer",
+    "time": "Heure",
+    "dateFormat": "JJ/MM/AAAA",
+    "invalidDate": "Saisissez une date valide au format JJ/MM/AAAA.",
+    "earliestDate": "Saisissez une date égale ou postérieure au {{date}}."
   },
   "offline": {
     "offline": "Hors ligne",
@@ -646,6 +650,7 @@ const fr: Translations = {
     }
   },
   "splitwise": {
+    "invalidTransactionDate": "Saisissez une date et une heure valides pour l’opération.",
     "overview": {
       "backToGroup": "Retour au groupe",
       "title": "Grand livre",
@@ -693,6 +698,11 @@ const fr: Translations = {
       "paymentSettlementHint": "J'ai déjà transféré ça.",
       "history": "Activité",
       "noActivity": "Pas encore d'activité.",
+      "transactionDate": "Date de l’opération",
+      "editTransactionDate": "Modifier la date de l’opération",
+      "createdAt": "Date de création",
+      "updatedAt": "Dernière modification",
+      "unknownDate": "Inconnue",
       "paymentTitle": "{{from}} payé {{to}}",
       "paymentYouPaid": "Vous avez payé {{name}}",
       "paymentYouReceived": "{{name}} vous a payé",

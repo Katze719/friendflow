@@ -7,7 +7,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
@@ -19,11 +19,17 @@ import type {
   Settlement,
   SplitwiseSummary,
 } from "../../api/types";
+import { DateTimeInput } from "../../components/DateInput";
 import LoadingState from "../../components/LoadingState";
 import GroupToolSwitcher from "../../components/GroupToolSwitcher";
 import PageHeader from "../../components/PageHeader";
 import { useAuth } from "../../context/AuthContext";
-import { formatDateTime, formatMoney } from "../../lib/format";
+import {
+  datetimeLocalToIso,
+  formatDateTime,
+  formatMoney,
+  isoToDatetimeLocal,
+} from "../../lib/format";
 import { useConfirm, useToast } from "../../ui/UIProvider";
 import CashflowGraph from "./CashflowGraph";
 import PaymentDialog from "./PaymentDialog";
@@ -31,8 +37,8 @@ import { splitwiseApi } from "./api";
 import OfflineEntityBadge from "../../offline/OfflineEntityBadge";
 
 type ActivityItem =
-  | { kind: "expense"; at: string; data: Expense }
-  | { kind: "payment"; at: string; data: Payment };
+  | { kind: "expense"; at: number; data: Expense }
+  | { kind: "payment"; at: number; data: Payment };
 
 type SettlementMode = "simplified" | "direct";
 type SettlementView = "list" | "graph";
@@ -86,12 +92,12 @@ export default function SplitwiseOverviewPage() {
   const activity = useMemo<ActivityItem[]>(() => {
     const items: ActivityItem[] = [];
     for (const e of expenses ?? []) {
-      items.push({ kind: "expense", at: e.happened_at, data: e });
+      items.push({ kind: "expense", at: Date.parse(e.happened_at), data: e });
     }
     for (const p of payments ?? []) {
-      items.push({ kind: "payment", at: p.happened_at, data: p });
+      items.push({ kind: "payment", at: Date.parse(p.happened_at), data: p });
     }
-    items.sort((a, b) => b.at.localeCompare(a.at));
+    items.sort((a, b) => b.at - a.at);
     return items;
   }, [expenses, payments]);
 
@@ -392,6 +398,9 @@ export default function SplitwiseOverviewPage() {
                   payment={item.data}
                   currency={currency}
                   currentUserId={user?.id ?? null}
+                  onUpdated={(payment) => {
+                    setPayments((current) => current?.map((p) => p.id === payment.id ? payment : p) ?? null);
+                  }}
                   onDelete={() => onDeletePayment(item.data)}
                 />
               ),
@@ -476,8 +485,7 @@ function ExpenseItem({
         <div className="min-w-0 flex-1">
           <p className="font-medium break-words">{e.description}</p>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {t("splitwise.overview.paidBy", { name: e.paid_by_display_name })} -{" "}
-            {formatDateTime(e.happened_at)}
+            {t("splitwise.overview.paidBy", { name: e.paid_by_display_name })}
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {involvementBadge}
@@ -514,6 +522,7 @@ function ExpenseItem({
           </button>
         </div>
       </div>
+      <EntryDates entry={e} />
       <details className="mt-2 text-xs text-slate-500 dark:text-slate-400">
         <summary className="cursor-pointer select-none">
           {t("splitwise.overview.breakdown")}
@@ -544,14 +553,21 @@ function PaymentItem({
   payment: p,
   currency,
   currentUserId,
+  onUpdated,
   onDelete,
 }: {
   payment: Payment;
   currency: string;
   currentUserId: string | null;
+  onUpdated: (payment: Payment) => void;
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
+  const dateId = useId();
+  const [dateInput, setDateInput] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
+  const [savingDate, setSavingDate] = useState(false);
+  const currentDate = isoToDatetimeLocal(p.happened_at);
   const iPaid = currentUserId !== null && p.from_user_id === currentUserId;
   const iReceived = currentUserId !== null && p.to_user_id === currentUserId;
 
@@ -573,6 +589,27 @@ function PaymentItem({
       ? "text-slate-600 dark:text-slate-300"
       : "text-slate-700 dark:text-slate-200";
 
+  async function saveDate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (dateInput === null || dateInput === currentDate || savingDate) return;
+    const happenedAt = datetimeLocalToIso(dateInput);
+    if (!happenedAt || isoToDatetimeLocal(happenedAt) !== dateInput) {
+      setDateError(t("splitwise.invalidTransactionDate"));
+      return;
+    }
+
+    setDateError(null);
+    setSavingDate(true);
+    try {
+      onUpdated(await splitwiseApi.updatePaymentDate(p.group_id, p.id, happenedAt));
+      setDateInput(null);
+    } catch (error) {
+      setDateError(error instanceof ApiError ? error.message : t("common.error"));
+    } finally {
+      setSavingDate(false);
+    }
+  }
+
   return (
     <li className="card border-l-4 border-l-emerald-400/70 p-4 dark:border-l-emerald-500/60">
       <div className="flex items-start justify-between gap-3">
@@ -583,9 +620,6 @@ function PaymentItem({
             </span>
             <span className="break-words">{headline}</span>
             <OfflineEntityBadge entity={p} />
-          </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {formatDateTime(p.happened_at)}
           </p>
           {p.note && (
             <p className="mt-1 text-xs italic text-slate-600 dark:text-slate-300 break-words">
@@ -598,6 +632,20 @@ function PaymentItem({
             {formatMoney(p.amount_cents, currency)}
           </span>
           <button
+            type="button"
+            className="btn-ghost -my-1 text-slate-400 hover:text-brand-600 dark:text-slate-500 dark:hover:text-brand-400"
+            onClick={() => {
+              setDateError(null);
+              setDateInput(dateInput === null ? currentDate : null);
+            }}
+            disabled={savingDate}
+            aria-expanded={dateInput !== null}
+            aria-label={t("splitwise.overview.editTransactionDate")}
+            title={t("splitwise.overview.editTransactionDate")}
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
+          <button
             className="btn-ghost -my-1 text-slate-400 hover:text-rose-600 dark:text-slate-500 dark:hover:text-rose-400"
             onClick={onDelete}
             aria-label={t("splitwise.overview.paymentDeleteAria")}
@@ -607,6 +655,68 @@ function PaymentItem({
           </button>
         </div>
       </div>
+      <EntryDates entry={p} />
+      {dateInput !== null && (
+        <form className="mt-3 space-y-2" onSubmit={saveDate}>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1 basis-48 space-y-1">
+              <label className="label" htmlFor={dateId}>
+                {t("splitwise.overview.transactionDate")}
+              </label>
+              <DateTimeInput
+                id={dateId}
+                value={dateInput}
+                onChange={setDateInput}
+                disabled={savingDate}
+                required
+                autoFocus
+              />
+            </div>
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={savingDate}
+              onClick={() => setDateInput(null)}
+            >
+              {t("common.cancel")}
+            </button>
+            <button
+              type="submit"
+              className="btn-primary"
+              disabled={savingDate || dateInput === currentDate}
+            >
+              {t(savingDate ? "common.saving" : "common.save")}
+            </button>
+          </div>
+          {dateError && <p className="alert-error" role="alert">{dateError}</p>}
+        </form>
+      )}
     </li>
+  );
+}
+
+function EntryDates({ entry }: { entry: Expense | Payment }) {
+  const { t } = useTranslation();
+  const dates = [
+    { label: t("splitwise.overview.transactionDate"), timestamp: entry.happened_at },
+    { label: t("splitwise.overview.createdAt"), timestamp: entry.created_at },
+    { label: t("splitwise.overview.updatedAt"), timestamp: entry.updated_at },
+  ];
+
+  return (
+    <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+      {dates.map(({ label, timestamp }) => (
+        <div key={label} className="flex flex-wrap gap-x-1">
+          <dt className="font-medium">{label}</dt>
+          <dd>
+            {timestamp ? (
+              <time dateTime={timestamp}>{formatDateTime(timestamp, false, "second")}</time>
+            ) : (
+              t("splitwise.overview.unknownDate")
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

@@ -13,6 +13,10 @@ const en = {
     close: "Close",
     confirm: "Confirm",
     dismiss: "Dismiss",
+    time: "Time",
+    dateFormat: "DD/MM/YYYY",
+    invalidDate: "Enter a valid date in DD/MM/YYYY format.",
+    earliestDate: "Enter a date on or after {{date}}.",
   },
   offline: {
     offline: "Offline",
@@ -687,6 +691,7 @@ const en = {
     },
   },
   splitwise: {
+    invalidTransactionDate: "Enter a valid transaction date and time.",
     overview: {
       backToGroup: "Back to group",
       title: "Ledger",
@@ -736,6 +741,11 @@ const en = {
       paymentSettlementHint: "I already transferred this",
       history: "Activity",
       noActivity: "No activity yet.",
+      transactionDate: "Transaction date",
+      editTransactionDate: "Edit transaction date",
+      createdAt: "Created on",
+      updatedAt: "Last updated on",
+      unknownDate: "Unknown",
       paymentTitle: "{{from}} paid {{to}}",
       paymentYouPaid: "You paid {{name}}",
       paymentYouReceived: "{{name}} paid you",

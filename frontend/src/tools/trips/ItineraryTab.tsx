@@ -20,10 +20,11 @@ import type {
   TripLink,
 } from "../../api/types";
 import { useConfirm, useToast } from "../../ui/UIProvider";
+import DateInput from "../../components/DateInput";
 import HelpBanner from "../../components/HelpBanner";
 import LoadingState from "../../components/LoadingState";
 import { addDays, startOfDay, toDateKey } from "../../lib/date";
-import { formatTime } from "../../lib/format";
+import { formatDateTime, formatTime } from "../../lib/format";
 import { calendarApi } from "../calendar/api";
 import { tripsApi } from "./api";
 import OfflineEntityBadge from "../../offline/OfflineEntityBadge";
@@ -49,7 +50,7 @@ export default function ItineraryTab({
   group: GroupDetail;
   trip: Trip;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const toast = useToast();
   const [items, setItems] = useState<TripItineraryItem[] | null>(null);
   const [links, setLinks] = useState<TripLink[]>([]);
@@ -117,7 +118,7 @@ export default function ItineraryTab({
         d.getTime() <= end.getTime();
         d.setDate(d.getDate() + 1)
       ) {
-        set.add(toIso(d));
+        set.add(toDateKey(d));
       }
     }
     for (const it of items ?? []) set.add(it.day_date);
@@ -158,13 +159,6 @@ export default function ItineraryTab({
     return <LoadingState />;
   }
 
-  const locale = i18n.language;
-  const dayFormatter = new Intl.DateTimeFormat(locale, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-
   const banner = (
     <HelpBanner
       storageKey="friendflow.banner.trip.itinerary"
@@ -189,7 +183,7 @@ export default function ItineraryTab({
           <button
             type="button"
             className="btn-primary mt-4"
-            onClick={() => setComposerDay(toIso(new Date()))}
+            onClick={() => setComposerDay(toDateKey(new Date()))}
           >
             <Plus className="h-4 w-4" />
             {t("trips.itinerary.addFirst")}
@@ -220,7 +214,7 @@ export default function ItineraryTab({
           <section key={day}>
             <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-                {dayFormatter.format(new Date(day + "T00:00:00"))}
+                {formatDateTime(day, true)}
               </h3>
               <button
                 type="button"
@@ -647,11 +641,10 @@ function ItineraryFieldset({
         autoFocus
       />
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_120px_120px]">
-        <input
-          className="input"
-          type="date"
+        <DateInput
+          aria-label={t("calendar.overview.startDate")}
           value={form.day_date}
-          onChange={(e) => setForm({ ...form, day_date: e.target.value })}
+          onChange={(day_date) => setForm({ ...form, day_date })}
           required
         />
         <input
@@ -697,13 +690,6 @@ function ItineraryFieldset({
       </select>
     </>
   );
-}
-
-function toIso(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }
 
 function formatTimeRange(

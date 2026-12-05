@@ -65,6 +65,7 @@ pub struct Expense {
     pub amount_cents: i64,
     pub happened_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
+    pub updated_at: Option<DateTime<Utc>>,
     /// Optional link to a trip in the same group. When set, this expense
     /// contributes to that trip's budget widget. `None` means it's a normal
     /// group-level expense.
@@ -85,6 +86,7 @@ pub struct Payment {
     pub note: Option<String>,
     pub happened_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
+    pub updated_at: Option<DateTime<Utc>>,
 }
 
 // ---------- request models ----------
@@ -134,6 +136,11 @@ pub struct CreatePaymentRequest {
     #[validate(length(max = 200))]
     pub note: Option<String>,
     pub happened_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdatePaymentDateRequest {
+    pub happened_at: DateTime<Utc>,
 }
 
 // ---------- helpers ----------
@@ -393,11 +400,12 @@ pub async fn list_expenses(
         String,
         Option<Uuid>,
         Option<String>,
+        Option<DateTime<Utc>>,
     )> = sqlx::query_as(
         "SELECT e.id, e.group_id, e.description, e.amount_cents, e.happened_at, e.created_at,
                     e.paid_by,
                     CASE WHEN gp.kind = 'member' THEN COALESCE(u.display_name, gp.display_name) ELSE gp.display_name END,
-                    e.trip_id, t.name
+                    e.trip_id, t.name, e.updated_at
              FROM expenses e
              INNER JOIN group_people gp ON gp.group_id = e.group_id AND gp.id = e.paid_by
              LEFT JOIN users u ON u.id = gp.user_id
@@ -449,6 +457,7 @@ pub async fn list_expenses(
                 paid_by_display_name,
                 trip_id,
                 trip_name,
+                updated_at,
             )| {
                 Expense {
                     id,
@@ -459,6 +468,7 @@ pub async fn list_expenses(
                     amount_cents,
                     happened_at,
                     created_at,
+                    updated_at,
                     trip_id,
                     trip_name,
                     splits: splits_by_expense.remove(&id).unwrap_or_default(),
@@ -568,11 +578,12 @@ async fn load_expense(state: &AppState, expense_id: Uuid) -> AppResult<Expense> 
         String,
         Option<Uuid>,
         Option<String>,
+        Option<DateTime<Utc>>,
     ) = sqlx::query_as(
         "SELECT e.id, e.group_id, e.description, e.amount_cents, e.happened_at, e.created_at,
                 e.paid_by,
                 CASE WHEN gp.kind = 'member' THEN COALESCE(u.display_name, gp.display_name) ELSE gp.display_name END,
-                e.trip_id, t.name
+                e.trip_id, t.name, e.updated_at
          FROM expenses e
          INNER JOIN group_people gp ON gp.group_id = e.group_id AND gp.id = e.paid_by
          LEFT JOIN users u ON u.id = gp.user_id
@@ -615,6 +626,7 @@ async fn load_expense(state: &AppState, expense_id: Uuid) -> AppResult<Expense> 
         amount_cents: row.3,
         happened_at: row.4,
         created_at: row.5,
+        updated_at: row.10,
         trip_id: row.8,
         trip_name: row.9,
         splits,
@@ -726,15 +738,13 @@ pub async fn update_expense(
     .await?;
     ensure_trip_in_group(&state, group_id, payload.trip_id).await?;
 
-    let happened_at = payload.happened_at.unwrap_or_else(Utc::now);
-
     let mut tx = state.db.begin().await?;
     let updated = sqlx::query(
         "UPDATE expenses
          SET paid_by = $2,
              description = $3,
              amount_cents = $4,
-             happened_at = $5,
+             happened_at = COALESCE($5, happened_at),
              trip_id = $7
          WHERE id = $1 AND group_id = $6",
     )
@@ -742,7 +752,7 @@ pub async fn update_expense(
     .bind(payload.paid_by)
     .bind(payload.description.trim())
     .bind(payload.amount_cents)
-    .bind(happened_at)
+    .bind(payload.happened_at)
     .bind(group_id)
     .bind(payload.trip_id)
     .execute(&mut *tx)
@@ -816,13 +826,14 @@ pub async fn list_payments(
         Option<String>,
         DateTime<Utc>,
         DateTime<Utc>,
+        Option<DateTime<Utc>>,
     )> = sqlx::query_as(
         "SELECT p.id, p.group_id,
                 p.from_user,
                 CASE WHEN gpf.kind = 'member' THEN COALESCE(uf.display_name, gpf.display_name) ELSE gpf.display_name END,
                 p.to_user,
                 CASE WHEN gpt.kind = 'member' THEN COALESCE(ut.display_name, gpt.display_name) ELSE gpt.display_name END,
-                p.amount_cents, p.note, p.happened_at, p.created_at
+                p.amount_cents, p.note, p.happened_at, p.created_at, p.updated_at
          FROM splitwise_payments p
          INNER JOIN group_people gpf ON gpf.group_id = p.group_id AND gpf.id = p.from_user
          INNER JOIN group_people gpt ON gpt.group_id = p.group_id AND gpt.id = p.to_user
@@ -849,6 +860,7 @@ pub async fn list_payments(
                 note,
                 happened_at,
                 created_at,
+                updated_at,
             )| Payment {
                 id,
                 group_id,
@@ -860,6 +872,7 @@ pub async fn list_payments(
                 note,
                 happened_at,
                 created_at,
+                updated_at,
             },
         )
         .collect();
@@ -929,6 +942,30 @@ pub async fn create_payment(
     load_payment(&state, row.0).await.map(Json)
 }
 
+pub async fn update_payment_date(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path((group_id, payment_id)): Path<(Uuid, Uuid)>,
+    Json(payload): Json<UpdatePaymentDateRequest>,
+) -> AppResult<Json<Payment>> {
+    ensure_member(&state, group_id, user.id).await?;
+
+    let updated = sqlx::query(
+        "UPDATE splitwise_payments SET happened_at = $3 WHERE id = $1 AND group_id = $2",
+    )
+    .bind(payment_id)
+    .bind(group_id)
+    .bind(payload.happened_at)
+    .execute(&state.db)
+    .await?;
+
+    if updated.rows_affected() == 0 {
+        return Err(AppError::NotFound("payment not found".into()));
+    }
+
+    load_payment(&state, payment_id).await.map(Json)
+}
+
 pub async fn delete_payment(
     State(state): State<AppState>,
     user: AuthUser,
@@ -961,13 +998,14 @@ async fn load_payment(state: &AppState, payment_id: Uuid) -> AppResult<Payment> 
         Option<String>,
         DateTime<Utc>,
         DateTime<Utc>,
+        Option<DateTime<Utc>>,
     ) = sqlx::query_as(
         "SELECT p.id, p.group_id,
                 p.from_user,
                 CASE WHEN gpf.kind = 'member' THEN COALESCE(uf.display_name, gpf.display_name) ELSE gpf.display_name END,
                 p.to_user,
                 CASE WHEN gpt.kind = 'member' THEN COALESCE(ut.display_name, gpt.display_name) ELSE gpt.display_name END,
-                p.amount_cents, p.note, p.happened_at, p.created_at
+                p.amount_cents, p.note, p.happened_at, p.created_at, p.updated_at
          FROM splitwise_payments p
          INNER JOIN group_people gpf ON gpf.group_id = p.group_id AND gpf.id = p.from_user
          INNER JOIN group_people gpt ON gpt.group_id = p.group_id AND gpt.id = p.to_user
@@ -991,6 +1029,7 @@ async fn load_payment(state: &AppState, payment_id: Uuid) -> AppResult<Payment> 
         note: row.7,
         happened_at: row.8,
         created_at: row.9,
+        updated_at: row.10,
     })
 }
 

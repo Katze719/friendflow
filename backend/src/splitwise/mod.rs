@@ -1,7 +1,7 @@
 pub mod handlers;
 
 use axum::{
-    routing::{delete, get},
+    routing::{get, patch},
     Router,
 };
 
@@ -25,6 +25,9 @@ pub fn routes() -> Router<AppState> {
             "/payments",
             get(handlers::list_payments).post(handlers::create_payment),
         )
-        .route("/payments/:payment_id", delete(handlers::delete_payment))
+        .route(
+            "/payments/:payment_id",
+            patch(handlers::update_payment_date).delete(handlers::delete_payment),
+        )
         .route("/summary", get(handlers::summary))
 }

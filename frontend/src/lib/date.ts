@@ -1,4 +1,5 @@
 import i18n from "../i18n";
+import { formatDate } from "./format";
 
 function currentLocale(): string {
   return i18n.language || "en";
@@ -60,16 +61,13 @@ export function isToday(d: Date): boolean {
 /** Formats a Date as `YYYY-MM-DD` using local time. */
 export function toDateKey(d: Date): string {
   const pad = (n: number) => n.toString().padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${String(d.getFullYear()).padStart(4, "0")}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 export function parseDateKey(key: string): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
-  if (!m) return null;
-  const [, y, mo, da] = m;
-  const d = new Date(Number(y), Number(mo) - 1, Number(da));
-  if (Number.isNaN(d.getTime())) return null;
-  return d;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
+  const date = new Date(`${key}T00:00:00`);
+  return toDateKey(date) === key ? date : null;
 }
 
 /**
@@ -114,13 +112,9 @@ export function formatMonthHeading(d: Date): string {
 
 export function formatDayLong(d: Date): string {
   try {
-    return new Intl.DateTimeFormat(currentLocale(), {
-      weekday: "long",
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-    }).format(d);
+    const weekday = new Intl.DateTimeFormat(currentLocale(), { weekday: "long" }).format(d);
+    return `${weekday}, ${formatDate(d)}`;
   } catch {
-    return d.toDateString();
+    return formatDate(d);
   }
 }
